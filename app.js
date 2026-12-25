@@ -4,7 +4,7 @@
  * Gemini AI transcription & Chef assistant, PWA Install, Built-in Updater, and GitHub Sync.
  */
 
-const APP_VERSION = "1.0.0";
+const APP_VERSION = "1.1.0";
 const STORAGE_KEY = "williams_family_recipes_v1";
 const SETTINGS_KEY = "williams_family_settings_v1";
 const VERSION_KEY = "williams_family_known_version_v1";
@@ -99,7 +99,10 @@ const el = {
   addFooterPhoto: document.getElementById("addFooterPhoto"),
   addFooterManual: document.getElementById("addFooterManual"),
   photoDropzone: document.getElementById("photoDropzone"),
+  cameraFileInput: document.getElementById("cameraFileInput"),
   photoFileInput: document.getElementById("photoFileInput"),
+  btnTakePhoto: document.getElementById("btnTakePhoto"),
+  btnChooseGallery: document.getElementById("btnChooseGallery"),
   uploadPreviewGrid: document.getElementById("uploadPreviewGrid"),
   newRecipeAuthor: document.getElementById("newRecipeAuthor"),
   newRecipeCategory: document.getElementById("newRecipeCategory"),
@@ -1227,6 +1230,7 @@ function openAddModal() {
   el.newRecipeCategory.value = "";
   el.addExtractStatus.textContent = "";
   el.photoFileInput.value = "";
+  if (el.cameraFileInput) el.cameraFileInput.value = "";
 
   el.manualTitle.value = "";
   el.manualAuthor.value = "";
@@ -1543,7 +1547,19 @@ function initEvents() {
   el.tabBtnPhoto.onclick = () => setAddTab("photo");
   el.tabBtnManual.onclick = () => setAddTab("manual");
 
-  el.photoDropzone.onclick = () => el.photoFileInput.click();
+  el.btnTakePhoto.onclick = () => {
+    el.cameraFileInput.value = "";
+    el.cameraFileInput.click();
+  };
+  el.btnChooseGallery.onclick = () => {
+    el.photoFileInput.value = "";
+    el.photoFileInput.click();
+  };
+  el.photoDropzone.onclick = () => {
+    el.photoFileInput.value = "";
+    el.photoFileInput.click();
+  };
+  el.cameraFileInput.onchange = (e) => handleSelectedFiles(e.target.files);
   el.photoFileInput.onchange = (e) => handleSelectedFiles(e.target.files);
   el.photoDropzone.ondragover = (e) => {
     e.preventDefault();

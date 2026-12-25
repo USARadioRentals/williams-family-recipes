@@ -22,7 +22,7 @@
           <h1>Williams Family Recipes</h1>
           <div class="brand-sub">
             <span id="headerStats">Loading family collection…</span>
-            <span id="versionBadge" class="storage-pill">v1.0.0</span>
+            <span id="versionBadge" class="storage-pill">v1.1.0</span>
             <span id="storageStatus" class="storage-pill local">Ready</span>
           </div>
         </div>
@@ -127,12 +127,17 @@
         <div id="addTabPhoto">
           <div class="form-group">
             <label>Recipe Photo(s) — Front, Back, Cookbook Page, or Handwritten Note</label>
+            <div class="camera-action-row">
+              <button id="btnTakePhoto" class="btn btn-primary" type="button">📸 Take Photo (Camera)</button>
+              <button id="btnChooseGallery" class="btn" type="button">🖼️ Choose from Gallery</button>
+            </div>
             <div id="photoDropzone" class="dropzone">
-              <div style="font-size: 28px; margin-bottom: 6px;">📷</div>
-              <div><strong>Click to choose photos</strong> or drag &amp; drop them here</div>
-              <div style="font-size: 0.82rem; color: var(--ink-muted); margin-top: 4px;">
-                Supports JPG, PNG, WebP — select multiple images for double-sided cards
+              <div style="font-size: 24px; margin-bottom: 4px;">📷</div>
+              <div><strong>Drag &amp; drop photos here</strong> or use the buttons above</div>
+              <div style="font-size: 0.8rem; color: var(--ink-muted); margin-top: 4px;">
+                On iPhone &amp; Android, tap <strong>Take Photo</strong> again to capture the back of a double-sided card
               </div>
+              <input id="cameraFileInput" type="file" accept="image/*" capture="environment" style="display:none;" />
               <input id="photoFileInput" type="file" accept="image/*" multiple style="display:none;" />
             </div>
             <div id="uploadPreviewGrid" class="upload-preview-grid"></div>

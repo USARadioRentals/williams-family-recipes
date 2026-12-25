@@ -928,11 +928,24 @@ html, body {
 .dropzone {
   border: 2px dashed #ccb89c;
   border-radius: var(--radius);
-  padding: 26px 18px;
+  padding: 20px 16px;
   text-align: center;
   background: #fbf6ed;
   cursor: pointer;
   transition: all 0.15s;
+}
+
+.camera-action-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+@media (max-width: 520px) {
+  .camera-action-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 .dropzone.dragover, .dropzone:hover {
