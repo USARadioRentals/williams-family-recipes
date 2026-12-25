@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Williams Family Recipes</title>
+  <meta name="description" content="Williams Family Recipes — interactive heirloom cookbook featuring June Williams's recipe collection." />
+  <meta name="theme-color" content="#b84a2d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Williams Recipes" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-emblem" aria-hidden="true">📖</div>
+        <div>
+          <h1>Williams Family Recipes</h1>
+          <div class="brand-sub">
+            <span id="headerStats">Loading family collection…</span>
+            <span id="versionBadge" class="storage-pill">v1.0.0</span>
+            <span id="storageStatus" class="storage-pill local">Ready</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btnAddRecipe" class="btn btn-primary">➕ Add Recipe</button>
+        <button id="btnInstallApp" class="btn btn-sage" style="display:none;">📲 Install App</button>
+        <button id="btnCheckUpdates" class="btn" title="Check GitHub for new recipes or app updates">🔄 Check Updates</button>
+        <button id="btnSettings" class="btn">⚙️ Settings</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="updateBanner" class="api-banner" style="display: none;">
+    <div class="api-banner-inner update-banner-inner">
+      <div class="api-banner-text" id="updateBannerText">
+        <strong>Update Available!</strong> A newer version of Williams Family Recipes is ready.
+      </div>
+      <button id="btnApplyUpdate" class="btn btn-sage btn-sm">Update Now</button>
+    </div>
+  </div>
+
+  <div id="apiBanner" class="api-banner" style="display: none;">
+    <div class="api-banner-inner">
+      <div class="api-banner-text">
+        <strong>Optional: Connect Gemini API</strong> to automatically scan &amp; extract new recipes from photos and chat with Chef Gemini. (All 99 of June Williams's recipes are already transcribed!)
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button id="btnBannerSetup" class="btn btn-primary btn-sm">Add Gemini Key</button>
+        <button id="btnBannerDismiss" class="btn btn-ghost btn-sm" title="Dismiss">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="main-wrap">
+    <section class="toolbar">
+      <div class="toolbar-top">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input id="searchInput" type="search" placeholder="Search recipes, ingredients, notes, who it's from (e.g. shrimp, June, pie, 1772)..." />
+        </div>
+        <select id="authorFilter" class="filter-select" aria-label="Filter by who the recipe is from">
+          <option value="all">From: Everyone</option>
+        </select>
+        <select id="statusFilter" class="filter-select" aria-label="Filter by status">
+          <option value="all">All Recipes</option>
+          <option value="favorites">★ Favorites</option>
+          <option value="transcribed">Transcribed</option>
+          <option value="untranscribed">Needs Transcription</option>
+        </select>
+        <select id="sortSelect" class="filter-select" aria-label="Sort recipes">
+          <option value="type-grouped">Sort: By Type / Category</option>
+          <option value="author-grouped">Sort: By Who It's From</option>
+          <option value="title-asc">Sort: Title (A → Z)</option>
+          <option value="card-asc">Sort: Card # (Low → High)</option>
+          <option value="newest">Sort: Recently Added</option>
+        </select>
+      </div>
+
+      <div id="categoryPills" class="category-pills"></div>
+    </section>
+
+    <div class="results-bar">
+      <span id="resultsCount">Showing recipes…</span>
+      <span id="progressSummary"></span>
+    </div>
+
+    <section id="recipeGrid" class="recipe-grid"></section>
+  </main>
+
+  <!-- Recipe Detail Modal -->
+  <div id="detailModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h2 id="detailModalHeading">Recipe Card</h2>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <button id="btnDetailTranscribe" class="btn btn-sage btn-sm">✨ Re-read with Gemini</button>
+          <button id="btnDetailEdit" class="btn btn-sm">✏️ Edit</button>
+          <button id="btnDetailPrint" class="btn btn-sm">🖨️ Print</button>
+          <button id="btnDetailClose" class="btn btn-icon" aria-label="Close">✕</button>
+        </div>
+      </div>
+      <div id="detailModalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Add Recipe Modal (Photo OR Manual) -->
+  <div id="addModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>➕ Add a Family Recipe</h2>
+        <button id="btnAddClose" class="btn btn-icon" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-tabs">
+          <button id="tabBtnPhoto" class="tab-btn active" type="button">📸 From Photo (Gemini AI)</button>
+          <button id="tabBtnManual" class="tab-btn" type="button">✍️ Type Recipe Manually</button>
+        </div>
+
+        <!-- Photo Tab -->
+        <div id="addTabPhoto">
+          <div class="form-group">
+            <label>Recipe Photo(s) — Front, Back, Cookbook Page, or Handwritten Note</label>
+            <div id="photoDropzone" class="dropzone">
+              <div style="font-size: 28px; margin-bottom: 6px;">📷</div>
+              <div><strong>Click to choose photos</strong> or drag &amp; drop them here</div>
+              <div style="font-size: 0.82rem; color: var(--ink-muted); margin-top: 4px;">
+                Supports JPG, PNG, WebP — select multiple images for double-sided cards
+              </div>
+              <input id="photoFileInput" type="file" accept="image/*" multiple style="display:none;" />
+            </div>
+            <div id="uploadPreviewGrid" class="upload-preview-grid"></div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="newRecipeAuthor">Who is this recipe from?</label>
+              <input id="newRecipeAuthor" class="form-control" type="text" list="authorSuggestions" placeholder="e.g. June Williams, Mom, Aunt Mary" />
+            </div>
+            <div class="form-group">
+              <label for="newRecipeCategory">Recipe Type / Category</label>
+              <select id="newRecipeCategory" class="form-control">
+                <option value="">Auto-detect with Gemini</option>
+                <option value="Main Dish">Main Dish</option>
+                <option value="Side Dish">Side Dish</option>
+                <option value="Soup & Salad">Soup &amp; Salad</option>
+                <option value="Dessert">Dessert</option>
+                <option value="Baking & Breads">Baking &amp; Breads</option>
+                <option value="Appetizer">Appetizer</option>
+                <option value="Sauce & Dressing">Sauce &amp; Dressing</option>
+                <option value="Breakfast">Breakfast</option>
+                <option value="Beverage">Beverage</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="newRecipeTitle">Title (optional — Gemini will read it from the photo)</label>
+            <input id="newRecipeTitle" class="form-control" type="text" placeholder="Leave blank to let Gemini extract it" />
+          </div>
+
+          <div id="addExtractStatus" style="font-size:0.88rem; color: var(--sage); margin-top:8px;"></div>
+        </div>
+
+        <!-- Manual Tab -->
+        <div id="addTabManual" style="display:none;">
+          <div class="form-group">
+            <label for="manualTitle">Recipe Title *</label>
+            <input id="manualTitle" class="form-control" type="text" placeholder="e.g. Grandma's Peach Cobbler" />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="manualAuthor">Who is this recipe from? *</label>
+              <input id="manualAuthor" class="form-control" type="text" list="authorSuggestions" placeholder="e.g. June Williams, Mom, Dad" />
+            </div>
+            <div class="form-group">
+              <label for="manualCategory">Recipe Type / Category</label>
+              <select id="manualCategory" class="form-control">
+                <option value="Main Dish">Main Dish</option>
+                <option value="Side Dish">Side Dish</option>
+                <option value="Soup & Salad">Soup &amp; Salad</option>
+                <option value="Dessert">Dessert</option>
+                <option value="Baking & Breads">Baking &amp; Breads</option>
+                <option value="Appetizer">Appetizer</option>
+                <option value="Sauce & Dressing">Sauce &amp; Dressing</option>
+                <option value="Breakfast">Breakfast</option>
+                <option value="Beverage">Beverage</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="manualServings">Servings</label>
+              <input id="manualServings" class="form-control" type="text" placeholder="e.g. Serves 6" />
+            </div>
+            <div class="form-group">
+              <label for="manualCookTime">Cook / Bake Time</label>
+              <input id="manualCookTime" class="form-control" type="text" placeholder="e.g. 45 min at 350°F" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="manualIngredients">Ingredients (one per line; optional <code>amount | ingredient</code>)</label>
+            <textarea id="manualIngredients" class="form-control" rows="5" placeholder="2 cups | flour&#10;1/2 cup | butter, melted&#10;1 tsp | vanilla"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="manualInstructions">Instructions (one step per line)</label>
+            <textarea id="manualInstructions" class="form-control" rows="5" placeholder="Preheat oven to 350°F.&#10;Mix dry ingredients..."></textarea>
+          </div>
+          <div class="form-group">
+            <label for="manualNotes">Family Notes / Memory</label>
+            <input id="manualNotes" class="form-control" type="text" placeholder="e.g. Always served at Thanksgiving!" />
+          </div>
+        </div>
+
+        <datalist id="authorSuggestions"></datalist>
+      </div>
+      <div class="modal-footer" id="addFooterPhoto">
+        <button id="btnAddSaveManualPhoto" class="btn">Save Photo Only</button>
+        <button id="btnAddExtractGemini" class="btn btn-primary">✨ Read &amp; Add with Gemini</button>
+      </div>
+      <div class="modal-footer" id="addFooterManual" style="display:none;">
+        <button id="btnAddSaveTyped" class="btn btn-primary">💾 Save Recipe</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings, Updater & GitHub Sync Modal -->
+  <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>⚙️ Settings, Updates &amp; GitHub Sync</h2>
+        <button id="btnSettingsClose" class="btn btn-icon" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="inputApiKey">Gemini API Key (for reading new photos &amp; Chef Gemini)</label>
+          <input id="inputApiKey" class="form-control" type="password" placeholder="AIza..." autocomplete="off" />
+          <div style="font-size: 0.8rem; color: var(--ink-muted); margin-top: 5px;">
+            Stored only on your device. Get a key at
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>.
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="selectModel">Gemini Model</label>
+          <select id="selectModel" class="form-control">
+            <option value="gemini-helium">gemini-helium (Recommended — Fast, accurate handwriting OCR)</option>
+            <option value="gemini-4-neon">gemini-4-neon (Frontier — Best for faded or difficult cursive)</option>
+          </select>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin: 20px 0;" />
+
+        <div class="form-group">
+          <label>GitHub Family Sync &amp; Built-in Updater</label>
+          <div style="font-size:0.82rem; color:var(--ink-muted); margin-bottom:10px;">
+            Connect your GitHub repository to publish newly added family recipes directly to the shared website so everyone's app auto-updates.
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="inputGithubRepo">GitHub Repo (owner/repo)</label>
+              <input id="inputGithubRepo" class="form-control" type="text" placeholder="username/williams-family-recipes" />
+            </div>
+            <div class="form-group">
+              <label for="inputGithubBranch">Branch</label>
+              <input id="inputGithubBranch" class="form-control" type="text" value="main" placeholder="main" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="inputGithubToken">GitHub Personal Access Token (optional, for publishing edits)</label>
+            <input id="inputGithubToken" class="form-control" type="password" placeholder="github_pat_..." autocomplete="off" />
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+            <button id="btnPublishGithub" class="btn btn-sage btn-sm">☁️ Publish New Recipes to GitHub</button>
+            <button id="btnSettingsCheckUpdate" class="btn btn-sm">🔄 Check for Updates Now</button>
+          </div>
+          <div id="githubSyncStatus" style="font-size:0.82rem; color:var(--sage); margin-top:8px;"></div>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin: 20px 0;" />
+
+        <div class="form-group">
+          <label>Backup &amp; Share (JSON)</label>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button id="btnExportJson" class="btn btn-sm">⬇️ Export Recipe Book (.json)</button>
+            <label class="btn btn-sm" style="margin:0; cursor:pointer;">
+              ⬆️ Import Backup (.json)
+              <input id="importJsonInput" type="file" accept="application/json" style="display:none;" />
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnSettingsSave" class="btn btn-primary">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightbox -->
+  <div id="lightbox" class="lightbox">
+    <img id="lightboxImg" src="" alt="Full size recipe card scan" />
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="cards-manifest.js"></script>
+  <script src="recipes-seed.js"></script>
+  <script src="gemini-api.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
