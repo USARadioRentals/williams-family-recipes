@@ -12,3 +12,6 @@ An interactive family cookbook web app (Progressive Web App) featuring **June Wi
 
 ## Local Use (Windows)
 Double-click `Start-RecipeBook.bat` to run locally with automatic folder sync.
+
+## AI / Contributor Sync Notes
+See [`AI_NOTES.md`](AI_NOTES.md) for the full architecture map, data schemas, Gemini API rules, and release checklist so future AI assistants stay in sync.
