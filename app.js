@@ -4,10 +4,11 @@
  * Gemini AI transcription & Chef assistant, PWA Install, Built-in Updater, and GitHub Sync.
  */
 
-const APP_VERSION = "1.1.0";
+const APP_VERSION = "1.2.0";
 const STORAGE_KEY = "williams_family_recipes_v1";
 const SETTINGS_KEY = "williams_family_settings_v1";
 const VERSION_KEY = "williams_family_known_version_v1";
+const GROCERY_KEY = "williams_family_grocery_v1";
 
 const CATEGORIES = [
   "All",
@@ -48,6 +49,15 @@ const state = {
   imageRotation: 0,
   scaleFactor: 1,
   editMode: false,
+  cookMode: false,
+  wakeLock: null,
+  groceryItems: [],
+  timer: {
+    label: "",
+    remainingSec: 0,
+    running: false,
+    intervalId: null,
+  },
   addTab: "photo",
   chefSession: {
     recipeId: null,
@@ -70,6 +80,9 @@ const el = {
   btnApplyUpdate: document.getElementById("btnApplyUpdate"),
   btnInstallApp: document.getElementById("btnInstallApp"),
   btnCheckUpdates: document.getElementById("btnCheckUpdates"),
+  btnGroceryList: document.getElementById("btnGroceryList"),
+  groceryCountBadge: document.getElementById("groceryCountBadge"),
+  btnSurpriseMe: document.getElementById("btnSurpriseMe"),
 
   searchInput: document.getElementById("searchInput"),
   authorFilter: document.getElementById("authorFilter"),
@@ -84,6 +97,8 @@ const el = {
   detailModal: document.getElementById("detailModal"),
   detailModalHeading: document.getElementById("detailModalHeading"),
   detailModalBody: document.getElementById("detailModalBody"),
+  btnDetailCookMode: document.getElementById("btnDetailCookMode"),
+  btnDetailShare: document.getElementById("btnDetailShare"),
   btnDetailTranscribe: document.getElementById("btnDetailTranscribe"),
   btnDetailEdit: document.getElementById("btnDetailEdit"),
   btnDetailPrint: document.getElementById("btnDetailPrint"),
@@ -109,6 +124,7 @@ const el = {
   newRecipeTitle: document.getElementById("newRecipeTitle"),
   addExtractStatus: document.getElementById("addExtractStatus"),
   btnAddSaveManualPhoto: document.getElementById("btnAddSaveManualPhoto"),
+  btnAddFreeOcr: document.getElementById("btnAddFreeOcr"),
   btnAddExtractGemini: document.getElementById("btnAddExtractGemini"),
   manualTitle: document.getElementById("manualTitle"),
   manualAuthor: document.getElementById("manualAuthor"),
@@ -134,6 +150,21 @@ const el = {
   btnSettingsSave: document.getElementById("btnSettingsSave"),
   btnExportJson: document.getElementById("btnExportJson"),
   importJsonInput: document.getElementById("importJsonInput"),
+
+  groceryModal: document.getElementById("groceryModal"),
+  btnGroceryClose: document.getElementById("btnGroceryClose"),
+  groceryManualInput: document.getElementById("groceryManualInput"),
+  btnGroceryAddManual: document.getElementById("btnGroceryAddManual"),
+  groceryListContainer: document.getElementById("groceryListContainer"),
+  btnGroceryClearChecked: document.getElementById("btnGroceryClearChecked"),
+  btnGroceryClearAll: document.getElementById("btnGroceryClearAll"),
+  btnGroceryCopy: document.getElementById("btnGroceryCopy"),
+
+  timerBar: document.getElementById("timerBar"),
+  timerLabel: document.getElementById("timerLabel"),
+  timerCountdown: document.getElementById("timerCountdown"),
+  btnTimerToggle: document.getElementById("btnTimerToggle"),
+  btnTimerDismiss: document.getElementById("btnTimerDismiss"),
 
   lightbox: document.getElementById("lightbox"),
   lightboxImg: document.getElementById("lightboxImg"),
@@ -305,6 +336,12 @@ async function loadState() {
   ];
 
   state.recipes = buildInitialRecipes(mergedCards, mergedCustom);
+
+  try {
+    const rawGrocery = localStorage.getItem(GROCERY_KEY);
+    if (rawGrocery) state.groceryItems = JSON.parse(rawGrocery);
+  } catch (_) {}
+  updateGroceryBadge();
 
   updateStorageIndicator();
   updateApiBanner();
@@ -764,10 +801,15 @@ function openRecipeDetail(id) {
   state.imageRotation = 0;
   state.scaleFactor = 1;
   state.editMode = false;
+  setCookMode(false);
 
   if (state.chefSession.recipeId !== id) {
     state.chefSession = { recipeId: id, interactionId: null, messages: [] };
   }
+
+  try {
+    history.replaceState(null, "", `#recipe=${encodeURIComponent(id)}`);
+  } catch (_) {}
 
   renderDetailModal();
   el.detailModal.classList.add("open");
@@ -776,6 +818,176 @@ function openRecipeDetail(id) {
 function closeRecipeDetail() {
   el.detailModal.classList.remove("open");
   state.editMode = false;
+  setCookMode(false);
+  try {
+    if (location.hash.startsWith("#recipe=")) {
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+  } catch (_) {}
+}
+
+async function setCookMode(enabled) {
+  state.cookMode = enabled;
+  const modalBox = el.detailModal.querySelector(".modal");
+  if (modalBox) modalBox.classList.toggle("cook-mode", enabled);
+  if (el.btnDetailCookMode) {
+    el.btnDetailCookMode.classList.toggle("btn-cook-active", enabled);
+    el.btnDetailCookMode.textContent = enabled ? "🍳 Cook Mode ON" : "🍳 Cook Mode";
+  }
+
+  if (enabled && "wakeLock" in navigator) {
+    try {
+      state.wakeLock = await navigator.wakeLock.request("screen");
+    } catch (_) {}
+  } else if (!enabled && state.wakeLock) {
+    try {
+      await state.wakeLock.release();
+    } catch (_) {}
+    state.wakeLock = null;
+  }
+}
+
+function extractTimerDurations(recipe) {
+  const source = [recipe.cook_time || "", ...(recipe.instructions || [])].join(" ");
+  const found = [];
+  const seen = new Set();
+  const re = /\b(\d+(?:\.\d+)?)\s*(hours?|hrs?|minutes?|mins?)\b/gi;
+  let m;
+  while ((m = re.exec(source)) !== null) {
+    const val = parseFloat(m[1]);
+    const unit = m[2].toLowerCase();
+    const secs = unit.startsWith("h") ? Math.round(val * 3600) : Math.round(val * 60);
+    if (secs >= 30 && secs <= 28800 && !seen.has(secs)) {
+      seen.add(secs);
+      const label = unit.startsWith("h") ? `${val} hr` : `${val} min`;
+      found.push({ label, secs });
+    }
+  }
+  return found.slice(0, 5);
+}
+
+function formatTimerClock(totalSec) {
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+
+function playTimerChime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [523.25, 659.25, 783.99].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.18, ctx.currentTime + idx * 0.2);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.2 + 0.45);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + idx * 0.2);
+      osc.stop(ctx.currentTime + idx * 0.2 + 0.5);
+    });
+  } catch (_) {}
+}
+
+function startKitchenTimer(label, seconds) {
+  clearInterval(state.timer.intervalId);
+  state.timer = {
+    label,
+    remainingSec: seconds,
+    running: true,
+    intervalId: null,
+  };
+  el.timerLabel.textContent = label;
+  el.timerCountdown.textContent = formatTimerClock(seconds);
+  el.btnTimerToggle.textContent = "Pause";
+  el.timerBar.style.display = "flex";
+
+  state.timer.intervalId = setInterval(() => {
+    if (!state.timer.running) return;
+    state.timer.remainingSec--;
+    el.timerCountdown.textContent = formatTimerClock(Math.max(0, state.timer.remainingSec));
+    if (state.timer.remainingSec <= 0) {
+      clearInterval(state.timer.intervalId);
+      state.timer.running = false;
+      el.btnTimerToggle.textContent = "Done!";
+      playTimerChime();
+      showToast(`⏱️ Timer finished: ${state.timer.label}!`);
+    }
+  }, 1000);
+}
+
+function saveGroceryList() {
+  try {
+    localStorage.setItem(GROCERY_KEY, JSON.stringify(state.groceryItems));
+  } catch (_) {}
+  updateGroceryBadge();
+}
+
+function updateGroceryBadge() {
+  const unchecked = state.groceryItems.filter((i) => !i.checked).length;
+  el.groceryCountBadge.textContent = String(unchecked);
+  el.groceryCountBadge.style.display = unchecked > 0 ? "inline-block" : "none";
+}
+
+function renderGroceryModal() {
+  if (state.groceryItems.length === 0) {
+    el.groceryListContainer.innerHTML = `<p style="color:var(--ink-muted); text-align:center; padding:24px 0;">Your grocery list is empty. Open any recipe and click <strong>Add to Grocery List</strong>!</p>`;
+    return;
+  }
+  el.groceryListContainer.innerHTML = `<ul class="grocery-list">${state.groceryItems
+    .map(
+      (item, idx) => `
+      <li class="${item.checked ? "checked" : ""}">
+        <label style="display:flex; align-items:center; gap:10px; cursor:pointer; flex:1;">
+          <input type="checkbox" data-grocery-toggle="${idx}" ${item.checked ? "checked" : ""} />
+          <span>${escapeHtml(item.text)}${item.from ? `<span class="grocery-from">(${escapeHtml(item.from)})</span>` : ""}</span>
+        </label>
+        <button class="btn btn-ghost btn-sm" data-grocery-del="${idx}" title="Remove">✕</button>
+      </li>
+    `
+    )
+    .join("")}</ul>`;
+
+  el.groceryListContainer.querySelectorAll("[data-grocery-toggle]").forEach((cb) => {
+    cb.onchange = () => {
+      const idx = Number(cb.dataset.groceryToggle);
+      if (state.groceryItems[idx]) {
+        state.groceryItems[idx].checked = cb.checked;
+        saveGroceryList();
+        renderGroceryModal();
+      }
+    };
+  });
+  el.groceryListContainer.querySelectorAll("[data-grocery-del]").forEach((btn) => {
+    btn.onclick = () => {
+      state.groceryItems.splice(Number(btn.dataset.groceryDel), 1);
+      saveGroceryList();
+      renderGroceryModal();
+    };
+  });
+}
+
+async function shareActiveRecipe() {
+  const r = getActiveRecipe();
+  if (!r) return;
+  const url = `${location.origin}${location.pathname}#recipe=${encodeURIComponent(r.id)}`;
+  const shareText = `${r.title} (from ${r.author}) — Williams Family Recipes`;
+
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: r.title, text: shareText, url });
+      return;
+    } catch (_) {}
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast("Recipe link copied to clipboard!");
+  } catch (_) {
+    prompt("Copy this recipe link:", url);
+  }
 }
 
 function renderDetailModal() {
@@ -937,7 +1149,10 @@ function renderDetailModal() {
           </div>
         </div>
 
-        <h3 class="section-heading">Ingredients</h3>
+        <h3 class="section-heading">
+          <span>Ingredients</span>
+          <button id="btnAddToGrocery" class="btn btn-sm no-print">🛒 Add to Grocery List</button>
+        </h3>
         <ul class="ingredient-list">
           ${(r.ingredients || [])
             .map((ing, idx) => {
@@ -959,6 +1174,16 @@ function renderDetailModal() {
           <span>Instructions</span>
           <span class="no-print" style="font-family:var(--font-sans); font-size:0.75rem; font-weight:500; color:var(--ink-muted);">Click a step to check it off</span>
         </h3>
+        ${(() => {
+          const timers = extractTimerDurations(r);
+          if (!timers.length) return "";
+          return `<div class="timer-chips no-print">${timers
+            .map(
+              (t) =>
+                `<button class="timer-chip" data-start-timer="${t.secs}" data-timer-name="${escapeHtml(r.title)} (${t.label})">⏱️ Start ${escapeHtml(t.label)} timer</button>`
+            )
+            .join("")}</div>`;
+        })()}
         <ol class="steps-list">
           ${(r.instructions || [])
             .map((step) => `<li class="step-item">${escapeHtml(step)}</li>`)
@@ -1062,6 +1287,35 @@ function wireDetailEvents() {
 
   el.detailModalBody.querySelectorAll(".step-item").forEach((li) => {
     li.onclick = () => li.classList.toggle("done");
+  });
+
+  const btnAddGrocery = document.getElementById("btnAddToGrocery");
+  if (btnAddGrocery) {
+    btnAddGrocery.onclick = () => {
+      const ings = r.ingredients || [];
+      if (!ings.length) {
+        showToast("No ingredients listed on this card.");
+        return;
+      }
+      let added = 0;
+      ings.forEach((ing, idx) => {
+        const li = el.detailModalBody.querySelector(`[data-ing-idx="${idx}"]`);
+        if (li && li.classList.contains("checked")) return;
+        const scaled = scaleAmount(ing.amount, state.scaleFactor);
+        const text = `${scaled ? scaled + " " : ""}${ing.item}`.trim();
+        state.groceryItems.push({ text, from: r.title, checked: false });
+        added++;
+      });
+      saveGroceryList();
+      showToast(`Added ${added} ingredient${added === 1 ? "" : "s"} to Grocery List!`);
+    };
+  }
+
+  el.detailModalBody.querySelectorAll("[data-start-timer]").forEach((btn) => {
+    btn.onclick = () => {
+      startKitchenTimer(btn.dataset.timerName, Number(btn.dataset.startTimer));
+      showToast(`⏱️ Started ${btn.dataset.timerName}`);
+    };
   });
 
   const btnSaveEdit = document.getElementById("btnSaveEdit");
@@ -1311,15 +1565,16 @@ async function persistUploadedImages(uploads) {
   return storedPaths;
 }
 
-async function addNewRecipeFromPhotos(useGemini) {
+async function addNewRecipeFromPhotos(mode) {
+  // mode: "gemini" | "free-ocr" | "manual"
   if (state.pendingUploads.length === 0) {
-    showToast("Please select at least one recipe photo first.");
+    showToast("Please select or take at least one recipe photo first.");
     return;
   }
-  if (useGemini && !state.settings.apiKey) {
+  if (mode === "gemini" && !state.settings.apiKey) {
     closeAddModal();
     openSettingsModal();
-    showToast("Add your Gemini API key to auto-read recipe photos.");
+    showToast("Add your Gemini API key — or use 'Free Scan (No Key)' instead!");
     return;
   }
 
@@ -1328,17 +1583,26 @@ async function addNewRecipeFromPhotos(useGemini) {
   const manualCategory = el.newRecipeCategory.value;
 
   el.btnAddExtractGemini.disabled = true;
+  el.btnAddFreeOcr.disabled = true;
   el.btnAddSaveManualPhoto.disabled = true;
 
   try {
     let extracted = null;
-    if (useGemini) {
+    if (mode === "gemini") {
       el.addExtractStatus.textContent = "✨ Gemini is reading your recipe photo(s)…";
       extracted = await window.GeminiRecipeAPI.transcribeRecipePhotos({
         apiKey: state.settings.apiKey,
         model: state.settings.model,
         imageSources: state.pendingUploads.map((u) => u.dataUrl),
         authorHint: author,
+      });
+    } else if (mode === "free-ocr") {
+      el.addExtractStatus.textContent = "🆓 Loading free in-browser OCR (no API key)…";
+      extracted = await window.FreeRecipeOCR.freeOcrRecipePhotos({
+        imageSources: state.pendingUploads.map((u) => u.dataUrl),
+        onProgress: (msg) => {
+          el.addExtractStatus.textContent = `🆓 ${msg}`;
+        },
       });
     }
 
@@ -1370,12 +1634,17 @@ async function addNewRecipeFromPhotos(useGemini) {
     closeAddModal();
     renderGrid();
     openRecipeDetail(newRecipe.id);
-    showToast(`Added "${newRecipe.title}" from ${author}!`);
+    if (mode === "free-ocr") {
+      showToast(`Free OCR scanned "${newRecipe.title}" — click Edit if any text needs touch-up!`);
+    } else {
+      showToast(`Added "${newRecipe.title}" from ${author}!`);
+    }
   } catch (err) {
     el.addExtractStatus.textContent = "";
     alert(`Could not add recipe:\n${err.message}`);
   } finally {
     el.btnAddExtractGemini.disabled = false;
+    el.btnAddFreeOcr.disabled = false;
     el.btnAddSaveManualPhoto.disabled = false;
   }
 }
@@ -1531,12 +1800,97 @@ function initEvents() {
   el.detailModal.onclick = (e) => {
     if (e.target === el.detailModal) closeRecipeDetail();
   };
+  el.btnDetailCookMode.onclick = () => setCookMode(!state.cookMode);
+  el.btnDetailShare.onclick = shareActiveRecipe;
   el.btnDetailTranscribe.onclick = () => transcribeSingleRecipe(state.activeRecipeId);
   el.btnDetailEdit.onclick = () => {
     state.editMode = !state.editMode;
     renderDetailModal();
   };
   el.btnDetailPrint.onclick = () => window.print();
+
+  // Surprise Me
+  el.btnSurpriseMe.onclick = () => {
+    const list = getFilteredRecipes();
+    if (!list.length) {
+      showToast("No recipes in the current filter.");
+      return;
+    }
+    const pick = list[Math.floor(Math.random() * list.length)];
+    openRecipeDetail(pick.id);
+    showToast(`🎲 How about "${pick.title}"?`);
+  };
+
+  // Grocery List modal
+  el.btnGroceryList.onclick = () => {
+    renderGroceryModal();
+    el.groceryModal.classList.add("open");
+  };
+  el.btnGroceryClose.onclick = () => el.groceryModal.classList.remove("open");
+  el.groceryModal.onclick = (e) => {
+    if (e.target === el.groceryModal) el.groceryModal.classList.remove("open");
+  };
+  const addManualGrocery = () => {
+    const text = el.groceryManualInput.value.trim();
+    if (!text) return;
+    state.groceryItems.unshift({ text, from: "", checked: false });
+    el.groceryManualInput.value = "";
+    saveGroceryList();
+    renderGroceryModal();
+  };
+  el.btnGroceryAddManual.onclick = addManualGrocery;
+  el.groceryManualInput.onkeydown = (e) => {
+    if (e.key === "Enter") addManualGrocery();
+  };
+  el.btnGroceryClearChecked.onclick = () => {
+    state.groceryItems = state.groceryItems.filter((i) => !i.checked);
+    saveGroceryList();
+    renderGroceryModal();
+  };
+  el.btnGroceryClearAll.onclick = () => {
+    if (!state.groceryItems.length || !confirm("Clear your entire grocery list?")) return;
+    state.groceryItems = [];
+    saveGroceryList();
+    renderGroceryModal();
+  };
+  el.btnGroceryCopy.onclick = async () => {
+    const unchecked = state.groceryItems.filter((i) => !i.checked);
+    const items = unchecked.length ? unchecked : state.groceryItems;
+    if (!items.length) {
+      showToast("Grocery list is empty.");
+      return;
+    }
+    const text =
+      "Williams Family Grocery List:\n" +
+      items.map((i) => `• ${i.text}`).join("\n");
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "Williams Family Grocery List", text });
+        return;
+      } catch (_) {}
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast("Grocery list copied!");
+    } catch (_) {
+      prompt("Copy grocery list:", text);
+    }
+  };
+
+  // Floating Timer controls
+  el.btnTimerToggle.onclick = () => {
+    if (state.timer.remainingSec <= 0) {
+      el.timerBar.style.display = "none";
+      return;
+    }
+    state.timer.running = !state.timer.running;
+    el.btnTimerToggle.textContent = state.timer.running ? "Pause" : "Resume";
+  };
+  el.btnTimerDismiss.onclick = () => {
+    clearInterval(state.timer.intervalId);
+    state.timer.running = false;
+    el.timerBar.style.display = "none";
+  };
 
   // Add Recipe modal
   el.btnAddRecipe.onclick = openAddModal;
@@ -1571,8 +1925,9 @@ function initEvents() {
     el.photoDropzone.classList.remove("dragover");
     handleSelectedFiles(e.dataTransfer.files);
   };
-  el.btnAddExtractGemini.onclick = () => addNewRecipeFromPhotos(true);
-  el.btnAddSaveManualPhoto.onclick = () => addNewRecipeFromPhotos(false);
+  el.btnAddExtractGemini.onclick = () => addNewRecipeFromPhotos("gemini");
+  el.btnAddFreeOcr.onclick = () => addNewRecipeFromPhotos("free-ocr");
+  el.btnAddSaveManualPhoto.onclick = () => addNewRecipeFromPhotos("manual");
   el.btnAddSaveTyped.onclick = addManualTypedRecipe;
 
   // Settings modal
@@ -1616,4 +1971,12 @@ function initEvents() {
   await loadState();
   renderGrid();
   initPwaAndUpdater();
+
+  // Open deep-linked recipe if #recipe=<id> is in the URL
+  if (location.hash.startsWith("#recipe=")) {
+    const targetId = decodeURIComponent(location.hash.slice("#recipe=".length));
+    if (state.recipes.some((r) => r.id === targetId)) {
+      openRecipeDetail(targetId);
+    }
+  }
 })();

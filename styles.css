@@ -1160,6 +1160,127 @@ html, body {
   color: #214531;
 }
 
+/* Grocery Badge & List */
+.grocery-badge {
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  min-width: 20px;
+  text-align: center;
+}
+
+.grocery-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.grocery-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border-bottom: 1px dashed var(--border);
+  font-size: 0.94rem;
+}
+
+.grocery-list li.checked span {
+  text-decoration: line-through;
+  opacity: 0.5;
+}
+
+.grocery-from {
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  margin-left: 6px;
+}
+
+/* Cook Mode */
+.modal.cook-mode .recipe-spread {
+  grid-template-columns: 1fr;
+}
+
+.modal.cook-mode .scan-viewer {
+  display: none;
+}
+
+.modal.cook-mode .ingredient-list li,
+.modal.cook-mode .steps-list li {
+  font-size: 1.15rem;
+  line-height: 1.6;
+  padding: 14px 16px;
+}
+
+.btn-cook-active {
+  background: var(--gold) !important;
+  border-color: var(--gold) !important;
+  color: #fff !important;
+}
+
+/* Kitchen Timer Chips & Floating Bar */
+.timer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.timer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid #d9b677;
+  background: #fff8e6;
+  color: #6b4c15;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.timer-chip:hover {
+  background: #f9ebc6;
+}
+
+.timer-bar {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #241e1a;
+  color: #fff;
+  padding: 12px 18px;
+  border-radius: 999px;
+  box-shadow: var(--shadow-lg);
+  z-index: 250;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.timer-bar-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.timer-label {
+  font-size: 0.85rem;
+  color: #d6c8b8;
+}
+
+.timer-countdown {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #ffd166;
+}
+
 /* Print View */
 @media print {
   .app-header, .api-banner, .toolbar, .results-bar, .recipe-grid, .modal-header, .modal-footer, .scan-controls, .scan-thumbs, .scaler-bar, .chef-panel, .no-print {

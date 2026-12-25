@@ -1,6 +1,6 @@
 {
-  "version": "1.1.0",
-  "updatedAt": "2026-12-25T22:50:00Z",
+  "version": "1.2.0",
+  "updatedAt": "2026-12-25T23:25:00Z",
   "recipeCount": 99,
-  "notes": "Added direct rear-camera capture on iPhone & Android for adding new recipe photos (including multi-shot front + back cards)."
+  "notes": "Added Free Zero-API-Key Photo OCR (Tesseract.js), Family Grocery List, Hands-Free Cook Mode (Wake Lock), Auto-Detected Kitchen Timers, Shareable Recipe Links, and Surprise Me picker."
 }

@@ -1,9 +1,10 @@
-const CACHE_NAME = "williams-family-recipes-v2";
+const CACHE_NAME = "williams-family-recipes-v3";
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./free-ocr.js",
   "./gemini-api.js",
   "./cards-manifest.js",
   "./recipes-seed.js",

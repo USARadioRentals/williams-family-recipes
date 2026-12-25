@@ -16,7 +16,8 @@
 |---|---|
 | `index.html` | Main PWA shell, modals (Recipe Detail, Add Recipe Photo/Manual with iPhone & Android `capture="environment"` camera support, Settings/GitHub Sync), and script tags |
 | `styles.css` | Heirloom cookbook theme, responsive grid, grouped section headers, print styles |
-| `app.js` | State management, filtering/searching, grouped sorting (Type / Contributor), serving scaler, PWA install & built-in updater, GitHub Contents API publisher |
+| `app.js` | State management, filtering/searching, grouped sorting (Type / Contributor), serving scaler, Grocery List, Cook Mode (Wake Lock), auto-detected Kitchen Timers, `#recipe=<id>` share deep links, Surprise Me picker, PWA install & built-in updater, GitHub Contents API publisher |
+| `free-ocr.js` | Free, zero-API-key in-browser OCR using Tesseract.js (loaded on demand from CDN) + heuristic recipe parser for printed/typed photos |
 | `gemini-api.js` | Browser client for the **Gemini Interactions API (`v1`)** — photo transcription (`response_format` JSON schema) & stateful multi-turn Chef Gemini chat (`previous_interaction_id`) |
 | `cards-manifest.js` | Auto-generated manifest (`window.JUNE_WILLIAMS_CARDS`) mapping all 99 cards (`june-1770`..`june-1868`) to their 169 `Scan_XXXX_a.jpg` / `_b.jpg` files |
 | `recipes-seed.js` | Offline fallback (`window.PRELOADED_RECIPES`) containing all 99 transcribed recipes so `index.html` works even via `file://` |
