@@ -4,7 +4,7 @@
  * Gemini AI transcription & Chef assistant, PWA Install, Built-in Updater, and GitHub Sync.
  */
 
-const APP_VERSION = "1.2.0";
+const APP_VERSION = "1.3.0";
 const STORAGE_KEY = "williams_family_recipes_v1";
 const SETTINGS_KEY = "williams_family_settings_v1";
 const VERSION_KEY = "williams_family_known_version_v1";
@@ -65,6 +65,8 @@ const state = {
     messages: [],
   },
   pendingUploads: [],
+  cameraStream: null,
+  cameraFacing: "environment",
 };
 
 // DOM references
@@ -83,6 +85,7 @@ const el = {
   btnGroceryList: document.getElementById("btnGroceryList"),
   groceryCountBadge: document.getElementById("groceryCountBadge"),
   btnSurpriseMe: document.getElementById("btnSurpriseMe"),
+  btnThemeToggle: document.getElementById("btnThemeToggle"),
 
   searchInput: document.getElementById("searchInput"),
   authorFilter: document.getElementById("authorFilter"),
@@ -166,6 +169,16 @@ const el = {
   btnTimerToggle: document.getElementById("btnTimerToggle"),
   btnTimerDismiss: document.getElementById("btnTimerDismiss"),
 
+  cameraModal: document.getElementById("cameraModal"),
+  cameraVideo: document.getElementById("cameraVideo"),
+  cameraFlash: document.getElementById("cameraFlash"),
+  cameraStatusBadge: document.getElementById("cameraStatusBadge"),
+  cameraShotCount: document.getElementById("cameraShotCount"),
+  btnCameraClose: document.getElementById("btnCameraClose"),
+  btnCameraSwitch: document.getElementById("btnCameraSwitch"),
+  btnCameraShutter: document.getElementById("btnCameraShutter"),
+  btnCameraDone: document.getElementById("btnCameraDone"),
+
   lightbox: document.getElementById("lightbox"),
   lightboxImg: document.getElementById("lightboxImg"),
   toast: document.getElementById("toast"),
@@ -233,6 +246,115 @@ function scaleAmount(amountStr, factor) {
   });
 }
 
+const METRIC_UNITS = [
+  { re: /^(cups?|c\.?)$/i, factor: 240, unit: "ml" },
+  { re: /^(tbsp\.?|tbs\.?|tblsp\.?|tablespoons?)$/i, factor: 15, unit: "ml" },
+  { re: /^T$/, factor: 15, unit: "ml" },
+  { re: /^(tsp\.?|teaspoons?)$/i, factor: 5, unit: "ml" },
+  { re: /^t$/, factor: 5, unit: "ml" },
+  { re: /^(lbs?\.?|pounds?|#)$/i, factor: 454, unit: "g" },
+  { re: /^(oz\.?|ounces?)$/i, factor: 28, unit: "g" },
+  { re: /^(pts?\.?|pints?)$/i, factor: 473, unit: "ml" },
+  { re: /^(qts?\.?|quarts?)$/i, factor: 946, unit: "ml" },
+];
+
+function parseQty(str) {
+  const s = str.trim();
+  if (/^\d+\s+\d+\/\d+$/.test(s)) {
+    const [w, f] = s.split(/\s+/);
+    const [n, d] = f.split("/").map(Number);
+    return Number(w) + n / d;
+  }
+  if (/^\d+\/\d+$/.test(s)) {
+    const [n, d] = s.split("/").map(Number);
+    return n / d;
+  }
+  return Number(s);
+}
+
+function isMetric() {
+  return state.settings.units === "metric";
+}
+
+function toMetric(amountStr) {
+  if (!amountStr) return amountStr;
+  const NUM = "(\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|\\d+(?:\\.\\d+)?)";
+  const m = amountStr.match(new RegExp(`^\\s*${NUM}(?:\\s*[-–]\\s*${NUM})?\\s*([A-Za-z#\\.]+)(.*)$`));
+  if (!m) return amountStr;
+  const u = METRIC_UNITS.find((def) => def.re.test(m[3]));
+  if (!u) return amountStr;
+  const lo = parseQty(m[1]) * u.factor;
+  const hi = m[2] ? parseQty(m[2]) * u.factor : null;
+  if (!Number.isFinite(lo)) return amountStr;
+  const big = (hi ?? lo) >= 1000;
+  const unit = big ? (u.unit === "ml" ? "L" : "kg") : u.unit;
+  const show = (v) => (big ? String(Math.round(v / 100) / 10) : String(v < 10 ? Math.round(v * 2) / 2 : Math.round(v)));
+  return `${show(lo)}${hi != null ? `–${show(hi)}` : ""} ${unit}${m[4]}`;
+}
+
+function convertTempsInText(text) {
+  return String(text || "").replace(/\b(\d{3})\s*°?\s*(?:degrees\s*)?F\b/gi, (_, f) => {
+    const c = Math.round(((Number(f) - 32) * 5) / 9 / 5) * 5;
+    return `${c}°C`;
+  });
+}
+
+function displayAmount(amount) {
+  const scaled = scaleAmount(amount, state.scaleFactor);
+  return isMetric() ? toMetric(scaled) : scaled;
+}
+
+function lastCookedDate(r) {
+  const log = r.cookedLog || [];
+  return log.length ? log[log.length - 1].date || "" : "";
+}
+
+function renderCookLogHtml(r) {
+  const log = r.cookedLog || [];
+  const stars = [1, 2, 3, 4, 5]
+    .map(
+      (n) =>
+        `<button class="star-btn ${n <= (r.rating || 0) ? "on" : ""}" data-rate="${n}" title="${n} star${n === 1 ? "" : "s"}">★</button>`
+    )
+    .join("");
+  const entries = log
+    .slice(-5)
+    .reverse()
+    .map((e) => {
+      const d = new Date(e.date);
+      const when = isNaN(d) ? "" : d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+      return `<li>🍽️ ${escapeHtml(when)} — <strong>${escapeHtml(e.by || "Family")}</strong>${e.note ? `: ${escapeHtml(e.note)}` : ""}</li>`;
+    })
+    .join("");
+  return `
+    <div class="cook-log-box no-print">
+      <div class="cook-log-head">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <strong style="font-size:0.88rem;">Family Rating:</strong>
+          <span class="star-row">${stars}</span>
+        </div>
+        <button id="btnMadeThis" class="btn btn-sage btn-sm">🍽️ I Made This!</button>
+      </div>
+      ${
+        log.length
+          ? `<div style="font-size:0.8rem; color:var(--ink-muted); margin-top:8px;">Made ${log.length} time${log.length === 1 ? "" : "s"}</div><ul class="cook-log-list">${entries}</ul>`
+          : `<div style="font-size:0.82rem; color:var(--ink-muted); margin-top:8px;">Not cooked yet — tap <strong>I Made This!</strong> after you cook it to keep a family cooking log.</div>`
+      }
+    </div>
+  `;
+}
+
+function applyTheme() {
+  let theme = state.settings.theme;
+  if (!theme) {
+    theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  document.documentElement.dataset.theme = theme;
+  if (el.btnThemeToggle) el.btnThemeToggle.textContent = theme === "dark" ? "☀️" : "🌙";
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", theme === "dark" ? "#17130f" : "#b84a2d");
+}
+
 function parseIngredientLines(text) {
   return text
     .split("\n")
@@ -273,6 +395,8 @@ function buildInitialRecipes(savedMap = {}, customRecipes = []) {
       tags: saved.tags || seed.tags || [],
       transcribed: Boolean(saved.transcribed ?? seed.transcribed ?? false),
       favorite: Boolean(saved.favorite ?? false),
+      rating: Number(saved.rating || 0),
+      cookedLog: Array.isArray(saved.cookedLog) ? saved.cookedLog : [],
       addedAt: saved.addedAt || card.cardNumber,
     };
   });
@@ -368,6 +492,8 @@ function buildPersistPayload() {
         tags: r.tags,
         transcribed: r.transcribed,
         favorite: r.favorite,
+        rating: r.rating || 0,
+        cookedLog: r.cookedLog || [],
         addedAt: r.addedAt,
       };
     }
@@ -598,6 +724,8 @@ function getFilteredRecipes() {
     if (status === "transcribed" && !r.transcribed) return false;
     if (status === "untranscribed" && r.transcribed) return false;
     if (status === "favorites" && !r.favorite) return false;
+    if (status === "cooked" && !(r.cookedLog || []).length) return false;
+    if (status === "never-cooked" && (r.cookedLog || []).length) return false;
 
     if (q) {
       const hay = [
@@ -612,7 +740,7 @@ function getFilteredRecipes() {
       ]
         .join(" ")
         .toLowerCase();
-      if (!hay.includes(q)) return false;
+      if (!q.split(/\s+/).every((word) => hay.includes(word))) return false;
     }
     return true;
   });
@@ -635,6 +763,13 @@ function getFilteredRecipes() {
     }
     if (sort === "title-asc") {
       return a.title.localeCompare(b.title);
+    }
+    if (sort === "rating-desc") {
+      const diff = (b.rating || 0) - (a.rating || 0);
+      return diff !== 0 ? diff : a.title.localeCompare(b.title);
+    }
+    if (sort === "cooked-recent") {
+      return lastCookedDate(b).localeCompare(lastCookedDate(a)) || a.title.localeCompare(b.title);
     }
     if (sort === "newest") {
       return (b.addedAt || 0) - (a.addedAt || 0);
@@ -690,7 +825,8 @@ function renderHeaderStats() {
 }
 
 function renderCardHtml(r) {
-  const thumb = r.images?.[0] || "";
+  const fullImg = r.images?.[0] || "";
+  const thumb = !r.isCustom && /^Scan_\d+_a\.jpg$/i.test(fullImg) ? `thumbs/${fullImg}` : fullImg;
   const sides = r.images?.length > 1 ? `<span class="badge badge-sides">Front + Back</span>` : "";
   const badge = r.isCustom
     ? `<span class="badge badge-transcribed">Family Added</span>`
@@ -710,7 +846,7 @@ function renderCardHtml(r) {
       <div class="card-thumb-wrap">
         ${
           thumb
-            ? `<img class="card-thumb" src="${escapeHtml(thumb)}" alt="${escapeHtml(r.title)}" loading="lazy" />`
+            ? `<img class="card-thumb" src="${escapeHtml(thumb)}" alt="${escapeHtml(r.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${escapeHtml(fullImg)}'" />`
             : `<div style="width:100%;height:100%;display:grid;place-items:center;font-family:var(--font-serif);color:var(--ink-muted);padding:20px;text-align:center;background:linear-gradient(135deg,#f6ecdc,#ede0cb);">🍽️<br/>${escapeHtml(r.category)}</div>`
         }
         <div class="card-badges">
@@ -726,7 +862,7 @@ function renderCardHtml(r) {
       <div class="card-body">
         <div class="card-meta-row">
           <span class="card-author">From ${escapeHtml(r.author)}</span>
-          <span>${escapeHtml(r.category)}</span>
+          <span>${r.rating ? `<span class="card-stars">${"★".repeat(r.rating)}</span> · ` : ""}${escapeHtml(r.category)}</span>
         </div>
         <h3 class="card-title">${escapeHtml(r.title)}</h3>
         <p class="card-preview">${escapeHtml(previewText)}</p>
@@ -1133,7 +1269,7 @@ function renderDetailModal() {
           <div class="recipe-facts">
             ${r.servings ? `<span>🍽️ ${escapeHtml(r.servings)}</span>` : ""}
             ${r.prep_time ? `<span>🔪 Prep: ${escapeHtml(r.prep_time)}</span>` : ""}
-            ${r.cook_time ? `<span>🔥 Cook: ${escapeHtml(r.cook_time)}</span>` : ""}
+            ${r.cook_time ? `<span>🔥 Cook: ${escapeHtml(isMetric() ? convertTempsInText(r.cook_time) : r.cook_time)}</span>` : ""}
           </div>
         </div>
 
@@ -1147,6 +1283,10 @@ function renderDetailModal() {
               )
               .join("")}
           </div>
+          <div class="unit-toggle">
+            <button data-units="us" class="${isMetric() ? "" : "active"}">US</button>
+            <button data-units="metric" class="${isMetric() ? "active" : ""}">Metric</button>
+          </div>
         </div>
 
         <h3 class="section-heading">
@@ -1156,7 +1296,7 @@ function renderDetailModal() {
         <ul class="ingredient-list">
           ${(r.ingredients || [])
             .map((ing, idx) => {
-              const scaled = scaleAmount(ing.amount, state.scaleFactor);
+              const scaled = displayAmount(ing.amount);
               return `
                 <li data-ing-idx="${idx}">
                   <input type="checkbox" class="no-print" />
@@ -1186,7 +1326,7 @@ function renderDetailModal() {
         })()}
         <ol class="steps-list">
           ${(r.instructions || [])
-            .map((step) => `<li class="step-item">${escapeHtml(step)}</li>`)
+            .map((step) => `<li class="step-item">${escapeHtml(isMetric() ? convertTempsInText(step) : step)}</li>`)
             .join("")}
         </ol>
 
@@ -1203,6 +1343,8 @@ function renderDetailModal() {
                 .join("")}</div>`
             : ""
         }
+
+        ${renderCookLogHtml(r)}
 
         <div class="chef-panel no-print">
           <div class="chef-header">
@@ -1289,6 +1431,43 @@ function wireDetailEvents() {
     li.onclick = () => li.classList.toggle("done");
   });
 
+  el.detailModalBody.querySelectorAll("[data-units]").forEach((btn) => {
+    btn.onclick = () => {
+      state.settings.units = btn.dataset.units;
+      saveSettings();
+      renderDetailModal();
+    };
+  });
+
+  el.detailModalBody.querySelectorAll("[data-rate]").forEach((btn) => {
+    btn.onclick = async () => {
+      const n = Number(btn.dataset.rate);
+      r.rating = r.rating === n ? 0 : n;
+      await saveState();
+      renderGrid();
+      renderDetailModal();
+    };
+  });
+
+  const btnMadeThis = document.getElementById("btnMadeThis");
+  if (btnMadeThis) {
+    btnMadeThis.onclick = async () => {
+      const by = prompt("Who cooked it?", state.settings.cookName || "");
+      if (by === null) return;
+      const note = prompt("Any notes for next time? (optional)", "") || "";
+      state.settings.cookName = by.trim();
+      saveSettings();
+      r.cookedLog = [
+        ...(r.cookedLog || []),
+        { date: new Date().toISOString(), by: by.trim() || "Family", note: note.trim() },
+      ];
+      await saveState();
+      renderGrid();
+      renderDetailModal();
+      showToast(`Logged! "${r.title}" made ${r.cookedLog.length} time${r.cookedLog.length === 1 ? "" : "s"}.`);
+    };
+  }
+
   const btnAddGrocery = document.getElementById("btnAddToGrocery");
   if (btnAddGrocery) {
     btnAddGrocery.onclick = () => {
@@ -1301,7 +1480,7 @@ function wireDetailEvents() {
       ings.forEach((ing, idx) => {
         const li = el.detailModalBody.querySelector(`[data-ing-idx="${idx}"]`);
         if (li && li.classList.contains("checked")) return;
-        const scaled = scaleAmount(ing.amount, state.scaleFactor);
+        const scaled = displayAmount(ing.amount);
         const text = `${scaled ? scaled + " " : ""}${ing.item}`.trim();
         state.groceryItems.push({ text, from: r.title, checked: false });
         added++;
@@ -1810,6 +1989,13 @@ function initEvents() {
   el.btnDetailPrint.onclick = () => window.print();
 
   // Surprise Me
+  el.btnThemeToggle.onclick = () => {
+    const current = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+    state.settings.theme = current === "dark" ? "light" : "dark";
+    saveSettings();
+    applyTheme();
+  };
+
   el.btnSurpriseMe.onclick = () => {
     const list = getFilteredRecipes();
     if (!list.length) {
@@ -1901,9 +2087,114 @@ function initEvents() {
   el.tabBtnPhoto.onclick = () => setAddTab("photo");
   el.tabBtnManual.onclick = () => setAddTab("manual");
 
-  el.btnTakePhoto.onclick = () => {
+function stopCameraStream() {
+  if (state.cameraStream) {
+    state.cameraStream.getTracks().forEach((t) => t.stop());
+    state.cameraStream = null;
+  }
+  if (el.cameraVideo) {
+    el.cameraVideo.srcObject = null;
+  }
+}
+
+function updateCameraShotCount() {
+  if (!el.cameraShotCount) return;
+  const n = state.pendingUploads.length;
+  el.cameraShotCount.textContent = `${n} photo${n === 1 ? "" : "s"} added`;
+}
+
+async function startCameraStream(facing = "environment") {
+  stopCameraStream();
+  state.cameraFacing = facing;
+  const constraints = {
+    audio: false,
+    video: {
+      facingMode: { ideal: facing },
+      width: { ideal: 1920 },
+      height: { ideal: 1080 },
+    },
+  };
+  const stream = await navigator.mediaDevices.getUserMedia(constraints);
+  state.cameraStream = stream;
+  el.cameraVideo.srcObject = stream;
+  await el.cameraVideo.play();
+  if (el.cameraStatusBadge) {
+    el.cameraStatusBadge.textContent = facing === "environment" ? "Rear Camera" : "Front Camera";
+  }
+}
+
+async function openLiveCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     el.cameraFileInput.value = "";
     el.cameraFileInput.click();
+    return;
+  }
+
+  updateCameraShotCount();
+  el.cameraModal.classList.add("open");
+
+  try {
+    await startCameraStream("environment");
+  } catch (err) {
+    el.cameraModal.classList.remove("open");
+    stopCameraStream();
+    showToast("Camera permission blocked or unavailable — opening file picker.");
+    el.cameraFileInput.value = "";
+    el.cameraFileInput.click();
+  }
+}
+
+function closeLiveCamera() {
+  stopCameraStream();
+  el.cameraModal.classList.remove("open");
+}
+
+async function captureCameraFrame() {
+  const video = el.cameraVideo;
+  if (!video || !video.videoWidth || !video.videoHeight) return;
+
+  if (el.cameraFlash) {
+    el.cameraFlash.classList.add("flash");
+    setTimeout(() => el.cameraFlash.classList.remove("flash"), 160);
+  }
+
+  const canvas = document.createElement("canvas");
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+  if (!blob) return;
+
+  const opt = await window.GeminiRecipeAPI.blobToOptimizedBase64(blob, 1600, 0.86);
+  const idx = state.pendingUploads.length + 1;
+  state.pendingUploads.push({
+    file: null,
+    name: `camera_recipe_${Date.now()}_${idx}.jpg`,
+    dataUrl: opt.dataUrl,
+    base64: opt.base64,
+    mimeType: opt.mimeType,
+  });
+  renderUploadPreviews();
+  updateCameraShotCount();
+  showToast(`📸 Captured photo ${idx}! Snap another or tap Done.`);
+}
+
+  el.btnTakePhoto.onclick = openLiveCamera;
+  el.btnCameraClose.onclick = closeLiveCamera;
+  el.btnCameraDone.onclick = closeLiveCamera;
+  el.btnCameraShutter.onclick = captureCameraFrame;
+  el.btnCameraSwitch.onclick = async () => {
+    const next = state.cameraFacing === "environment" ? "user" : "environment";
+    try {
+      await startCameraStream(next);
+    } catch (_) {
+      showToast("Could not switch camera on this device.");
+    }
+  };
+  el.cameraModal.onclick = (e) => {
+    if (e.target === el.cameraModal) closeLiveCamera();
   };
   el.btnChooseGallery.onclick = () => {
     el.photoFileInput.value = "";
@@ -1956,6 +2247,10 @@ function initEvents() {
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+      if (el.cameraModal.classList.contains("open")) {
+        closeLiveCamera();
+        return;
+      }
       el.lightbox.classList.remove("open");
       closeRecipeDetail();
       closeAddModal();
@@ -1969,6 +2264,7 @@ function initEvents() {
 (async function boot() {
   initEvents();
   await loadState();
+  applyTheme();
   renderGrid();
   initPwaAndUpdater();
 

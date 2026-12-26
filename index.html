@@ -22,7 +22,7 @@
           <h1>Williams Family Recipes</h1>
           <div class="brand-sub">
             <span id="headerStats">Loading family collection…</span>
-            <span id="versionBadge" class="storage-pill">v1.2.0</span>
+            <span id="versionBadge" class="storage-pill">v1.3.0</span>
             <span id="storageStatus" class="storage-pill local">Ready</span>
           </div>
         </div>
@@ -33,6 +33,7 @@
         <button id="btnGroceryList" class="btn">🛒 Grocery List <span id="groceryCountBadge" class="grocery-badge" style="display:none;">0</span></button>
         <button id="btnInstallApp" class="btn btn-sage" style="display:none;">📲 Install App</button>
         <button id="btnCheckUpdates" class="btn" title="Check GitHub for new recipes or app updates">🔄 Updates</button>
+        <button id="btnThemeToggle" class="btn btn-icon" title="Toggle dark mode" aria-label="Toggle dark mode">🌙</button>
         <button id="btnSettings" class="btn">⚙️ Settings</button>
       </div>
     </div>
@@ -64,14 +65,16 @@
       <div class="toolbar-top">
         <div class="search-box">
           <span class="search-icon">🔍</span>
-          <input id="searchInput" type="search" placeholder="Search recipes, ingredients, notes, who it's from (e.g. shrimp, June, pie, 1772)..." />
+          <input id="searchInput" type="search" placeholder="Search or list what you have (e.g. chicken rice, banana nuts, June pie)..." />
         </div>
         <select id="authorFilter" class="filter-select" aria-label="Filter by who the recipe is from">
           <option value="all">From: Everyone</option>
         </select>
         <select id="statusFilter" class="filter-select" aria-label="Filter by status">
           <option value="all">All Recipes</option>
-          <option value="favorites">★ Favorites</option>
+          <option value="favorites">♥ Favorites</option>
+          <option value="cooked">🍽️ Made Before</option>
+          <option value="never-cooked">🆕 Never Tried</option>
           <option value="transcribed">Transcribed</option>
           <option value="untranscribed">Needs Transcription</option>
         </select>
@@ -81,6 +84,8 @@
           <option value="title-asc">Sort: Title (A → Z)</option>
           <option value="card-asc">Sort: Card # (Low → High)</option>
           <option value="newest">Sort: Recently Added</option>
+          <option value="rating-desc">Sort: Top Rated ★</option>
+          <option value="cooked-recent">Sort: Recently Cooked</option>
         </select>
         <button id="btnSurpriseMe" class="btn" title="Pick a random recipe from the current view">🎲 Surprise Me</button>
       </div>
@@ -141,7 +146,7 @@
               <div style="font-size: 0.8rem; color: var(--ink-muted); margin-top: 4px;">
                 On iPhone &amp; Android, tap <strong>Take Photo</strong> again to capture the back of a double-sided card
               </div>
-              <input id="cameraFileInput" type="file" accept="image/*" capture="environment" style="display:none;" />
+              <input id="cameraFileInput" type="file" accept="image/jpeg,image/png" capture="environment" style="display:none;" />
               <input id="photoFileInput" type="file" accept="image/*" multiple style="display:none;" />
             </div>
             <div id="uploadPreviewGrid" class="upload-preview-grid"></div>
@@ -347,6 +352,28 @@
     <div style="display:flex; gap:6px;">
       <button id="btnTimerToggle" class="btn btn-sm">Pause</button>
       <button id="btnTimerDismiss" class="btn btn-sm">✕</button>
+    </div>
+  </div>
+
+  <!-- Live In-App Camera Viewfinder Modal (Android & iPhone) -->
+  <div id="cameraModal" class="modal-backdrop camera-backdrop" role="dialog" aria-modal="true" aria-label="Take recipe photo">
+    <div class="camera-shell">
+      <div class="camera-top-bar">
+        <span id="cameraStatusBadge" class="camera-status-badge">Rear Camera</span>
+        <span id="cameraShotCount" class="camera-shot-count">0 photos added</span>
+        <button id="btnCameraClose" class="btn btn-icon camera-ctrl-btn" type="button" aria-label="Close camera">✕</button>
+      </div>
+      <div class="camera-viewfinder">
+        <video id="cameraVideo" autoplay playsinline muted></video>
+        <div id="cameraFlash" class="camera-flash"></div>
+      </div>
+      <div class="camera-bottom-bar">
+        <button id="btnCameraSwitch" class="btn btn-sm camera-ctrl-btn" type="button">🔄 Flip</button>
+        <button id="btnCameraShutter" class="camera-shutter-btn" type="button" aria-label="Snap photo">
+          <span></span>
+        </button>
+        <button id="btnCameraDone" class="btn btn-sage btn-sm" type="button">Done</button>
+      </div>
     </div>
   </div>
 

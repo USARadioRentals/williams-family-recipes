@@ -1,6 +1,6 @@
 {
-  "version": "1.2.0",
-  "updatedAt": "2026-12-25T23:25:00Z",
+  "version": "1.3.0",
+  "updatedAt": "2026-12-26T00:05:00Z",
   "recipeCount": 99,
-  "notes": "Added Free Zero-API-Key Photo OCR (Tesseract.js), Family Grocery List, Hands-Free Cook Mode (Wake Lock), Auto-Detected Kitchen Timers, Shareable Recipe Links, and Surprise Me picker."
+  "notes": "Added fast card thumbnails (35x faster load), Dark Mode, US/Metric toggle, Family Star Ratings & Cook Log, multi-ingredient search, AND a real in-app live camera viewfinder so Android & iPhone open the camera directly instead of the gallery."
 }

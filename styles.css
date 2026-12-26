@@ -948,6 +948,124 @@ html, body {
   }
 }
 
+/* Live In-App Camera Viewfinder */
+.camera-backdrop {
+  background: rgba(8, 7, 6, 0.94);
+  z-index: 220;
+  padding: 12px;
+}
+
+.camera-shell {
+  width: 100%;
+  max-width: 540px;
+  height: min(92vh, 760px);
+  display: flex;
+  flex-direction: column;
+  background: #0f0d0c;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid #2e2824;
+  box-shadow: var(--shadow-lg);
+}
+
+.camera-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  background: rgba(18, 15, 13, 0.95);
+  color: #f4ece1;
+}
+
+.camera-status-badge {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.camera-shot-count {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #e6d5bf;
+}
+
+.camera-viewfinder {
+  position: relative;
+  flex: 1;
+  background: #000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.camera-viewfinder video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.camera-flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease-out;
+}
+
+.camera-flash.flash {
+  opacity: 0.85;
+}
+
+.camera-bottom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 12px;
+  padding: 16px 14px;
+  background: rgba(18, 15, 13, 0.96);
+}
+
+.camera-ctrl-btn {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+.camera-ctrl-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.camera-shutter-btn {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 4px solid #fff;
+  background: transparent;
+  padding: 4px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: transform 0.1s ease;
+}
+
+.camera-shutter-btn span {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #fff;
+  display: block;
+}
+
+.camera-shutter-btn:active {
+  transform: scale(0.92);
+}
+
 .dropzone.dragover, .dropzone:hover {
   border-color: var(--accent);
   background: var(--accent-soft);
@@ -1279,6 +1397,167 @@ html, body {
   font-size: 1.2rem;
   font-weight: 700;
   color: #ffd166;
+}
+
+/* Ratings & Cook Log */
+.star-row {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.star-btn {
+  background: none;
+  border: none;
+  padding: 0 1px;
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+  color: #d8cbb8;
+}
+
+.star-btn.on {
+  color: var(--gold);
+}
+
+.card-stars {
+  color: var(--gold);
+  font-size: 0.8rem;
+  letter-spacing: 1px;
+}
+
+.cook-log-box {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  margin: 16px 0;
+  background: var(--bg-subtle);
+}
+
+.cook-log-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cook-log-list {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  font-size: 0.86rem;
+}
+
+.cook-log-list li {
+  padding: 5px 0;
+  border-top: 1px dashed var(--border);
+  color: var(--ink-muted);
+}
+
+.unit-toggle {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.unit-toggle button {
+  border: none;
+  background: var(--bg-card);
+  color: var(--ink);
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.unit-toggle button.active {
+  background: var(--sage);
+  color: #fff;
+}
+
+/* Dark Mode */
+[data-theme="dark"] {
+  --bg: #17130f;
+  --bg-card: #221c17;
+  --bg-subtle: #2c241d;
+  --ink: #f1e8dc;
+  --ink-muted: #b3a493;
+  --accent: #e07152;
+  --accent-hover: #f08465;
+  --accent-soft: #3a2620;
+  --sage: #6fa587;
+  --sage-soft: #23332a;
+  --gold: #e3aa48;
+  --border: #3d3229;
+  --card-rule-red: rgba(224, 113, 82, 0.45);
+  --card-rule-blue: rgba(120, 160, 210, 0.12);
+}
+
+[data-theme="dark"] .app-header {
+  background: linear-gradient(180deg, #221c17 0%, #1c1713 100%);
+}
+
+[data-theme="dark"] .modal-header,
+[data-theme="dark"] .modal-footer,
+[data-theme="dark"] .dropzone,
+[data-theme="dark"] .scan-viewer,
+[data-theme="dark"] .steps-list li,
+[data-theme="dark"] .batch-log {
+  background: #262019;
+}
+
+[data-theme="dark"] .form-control,
+[data-theme="dark"] .chef-input-row input,
+[data-theme="dark"] .chef-msg.assistant,
+[data-theme="dark"] .chef-chip,
+[data-theme="dark"] .badge,
+[data-theme="dark"] .fav-btn {
+  background: #2c241d;
+  color: var(--ink);
+  border-color: var(--border);
+}
+
+[data-theme="dark"] .chef-panel {
+  background: #1d2620;
+  border-color: #2f4136;
+}
+
+[data-theme="dark"] .notes-box {
+  background: #2e2615;
+}
+
+[data-theme="dark"] .api-banner-inner {
+  background: #2c2219;
+  border-color: #5a4430;
+}
+
+[data-theme="dark"] .api-banner-text {
+  color: var(--ink);
+}
+
+[data-theme="dark"] .update-banner-inner {
+  background: #1d2a22;
+  border-color: #35503f;
+}
+
+[data-theme="dark"] .card-thumb-wrap {
+  background: #2c241d;
+}
+
+[data-theme="dark"] .card-thumb {
+  filter: brightness(0.88);
+}
+
+[data-theme="dark"] .timer-chip {
+  background: #2e2615;
+  color: #f3d79a;
+  border-color: #5c4a22;
+}
+
+[data-theme="dark"] .pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 /* Print View */

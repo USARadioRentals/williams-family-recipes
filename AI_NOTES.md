@@ -14,7 +14,7 @@
 ## 2. File Map
 | File | Role |
 |---|---|
-| `index.html` | Main PWA shell, modals (Recipe Detail, Add Recipe Photo/Manual with iPhone & Android `capture="environment"` camera support, Settings/GitHub Sync), and script tags |
+| `index.html` | Main PWA shell, modals (Recipe Detail, Add Recipe Photo/Manual with live in-app `getUserMedia` camera viewfinder + `capture="environment"` fallback for Android & iPhone, Grocery List, Settings/GitHub Sync), and script tags |
 | `styles.css` | Heirloom cookbook theme, responsive grid, grouped section headers, print styles |
 | `app.js` | State management, filtering/searching, grouped sorting (Type / Contributor), serving scaler, Grocery List, Cook Mode (Wake Lock), auto-detected Kitchen Timers, `#recipe=<id>` share deep links, Surprise Me picker, PWA install & built-in updater, GitHub Contents API publisher |
 | `free-ocr.js` | Free, zero-API-key in-browser OCR using Tesseract.js (loaded on demand from CDN) + heuristic recipe parser for printed/typed photos |
@@ -28,6 +28,7 @@
 | `Start-RecipeBook.bat` / `.ps1` | Local Windows zero-install launcher (`http://127.0.0.1:8765/`) with `/api/data` and `/api/upload-photo` endpoints |
 | `.github/workflows/pages.yml` | GitHub Actions workflow that deploys the repo root directly to GitHub Pages on every push to `main` |
 | `Scan_1770_a.jpg` .. `Scan_1868_a.jpg` | 169 original Epson FastFoto recipe card scans (70 double-sided front+back, 29 single-sided). **Do not rename or delete.** |
+| `thumbs/Scan_XXXX_a.jpg` | 99 lightweight 520px-wide grid thumbnails (~28 KB each) of each card's front. Grid uses these with `onerror` fallback to the full scan. Regenerate with PowerShell `System.Drawing` if scans change. |
 
 ---
 
@@ -57,6 +58,8 @@
 }
 ```
 - **Allowed `category` values:** `Main Dish`, `Dessert`, `Baking & Breads`, `Appetizer`, `Sauce & Dressing`, `Soup & Salad`, `Side Dish`, `Breakfast`, `Beverage`, `Other`.
+- **Optional per-recipe family fields (v1.3.0+):** `favorite` (bool), `rating` (0–5), `cookedLog` (`[{ "date": ISO, "by": "name", "note": "..." }]`). Persisted in `cards` and `customRecipes`.
+- **Settings (`localStorage` `williams_family_settings_v1`):** `apiKey`, `model`, `githubRepo`, `githubBranch`, `githubToken`, `theme` (`light`/`dark`), `units` (`us`/`metric`), `cookName`. Grocery list lives in `williams_family_grocery_v1`.
 - **Custom/newly added recipes** live in `customRecipes` with `isCustom: true`, `id: "custom-<timestamp>"`, `author` (who it's from), and `images: [...]` (either relative paths in `added-photos/` or compact JPEG data URLs).
 - **Known non-recipe keepsakes preserved in `Other`:** `june-1833` (David Williams immunization card), `june-1834` (Jerry immunization card), `june-1851` (Lou Regester varnish/cabinet care note), `june-1866` (Uncle Don's Toys receipt).
 
